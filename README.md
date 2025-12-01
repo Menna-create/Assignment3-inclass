@@ -2,6 +2,22 @@
 
 A production-ready Python implementation of OpenAI-compatible function calling with proper error handling and structured outputs.
 
+## Project Structure
+
+```
+.
+├── tool_calling_basic.py      # Basic version without memory
+├── interactive_test.py        # Interactive test for basic version
+├── with_memory/               # Enhanced version WITH memory
+│   ├── tool_calling_with_memory.py  # Core implementation with memory
+│   ├── interactive_memory_test.py   # Interactive test with memory
+│   └── README.md              # Memory version documentation
+├── test_tools.py              # Tool testing script
+├── requirements.txt           # Python dependencies
+├── .env.example              # Environment configuration template
+└── README.md                 # This file
+```
+
 ## Features
 
 - ✅ **Safe Math Evaluation**: Calculates mathematical expressions using AST parsing to prevent code injection
@@ -60,12 +76,19 @@ MODEL=llama3.1:8b
 
 ## Usage
 
-### Run the demo:
+### Option 1: Basic Version (No Memory)
+
+**Run the demo:**
 ```bash
 python tool_calling_basic.py
 ```
 
-### Use in your code:
+**Interactive test:**
+```bash
+python interactive_test.py
+```
+
+**Use in your code:**
 ```python
 from tool_calling_basic import run_tool_calling
 
@@ -75,6 +98,34 @@ print(result)
 
 # Custom model
 result = run_tool_calling("What time is it in Tokyo?", model="gpt-3.5-turbo")
+```
+
+### Option 2: Enhanced Version (With Memory)
+
+**Navigate to the with_memory folder:**
+```bash
+cd with_memory
+```
+
+**Run the memory-enabled interactive test:**
+```bash
+python interactive_memory_test.py
+```
+
+**Use in your code:**
+```python
+from tool_calling_with_memory import run_tool_calling_with_memory, ConversationMemory
+
+# Initialize memory
+memory = ConversationMemory()
+
+# First query
+result1 = run_tool_calling_with_memory("What is 15 * 8?", memory)
+print(result1)  # 120
+
+# Second query that references the first
+result2 = run_tool_calling_with_memory("Add 5 to it", memory)
+print(result2)  # 125 (understands "it" = 120)
 ```
 
 ## Available Tools
