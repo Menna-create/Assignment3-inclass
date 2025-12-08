@@ -12,6 +12,7 @@ import os
 import ast
 import operator
 import json
+import requests
 from datetime import datetime
 from typing import Dict, Any, Optional
 from dotenv import load_dotenv
@@ -22,6 +23,9 @@ import pytz
 
 # Load environment variables from .env file
 load_dotenv()
+
+# Weather API key
+WEATHER_API_KEY = os.getenv("WEATHER_API_KEY")
 
 
 def safe_eval_math_expression(expression: str) -> float:
@@ -233,6 +237,259 @@ def get_current_time(timezone: str) -> Dict[str, Any]:
         }
 
 
+def get_weather(location: str, unit: str = "celsius") -> Dict[str, Any]:
+    """
+    Get current weather for a location using WeatherAPI.
+
+    Args:
+        location: City name or coordinates
+        unit: "celsius" or "fahrenheit"
+
+    Returns:
+        dict with temperature, condition, humidity, wind_speed
+    """
+    try:
+        # Validate inputs
+        if not location or not isinstance(location, str):
+            return {
+                "location": location,
+                "temperature": None,
+                "condition": None,
+                "humidity": None,
+                "wind_speed": None,
+                "unit": unit,
+                "success": False,
+                "error": "Location must be a non-empty string"
+            }
+
+        if unit not in ["celsius", "fahrenheit"]:
+            return {
+                "location": location,
+                "temperature": None,
+                "condition": None,
+                "humidity": None,
+                "wind_speed": None,
+                "unit": unit,
+                "success": False,
+                "error": "Unit must be 'celsius' or 'fahrenheit'"
+            }
+
+        if not WEATHER_API_KEY:
+            return {
+                "location": location,
+                "temperature": None,
+                "condition": None,
+                "humidity": None,
+                "wind_speed": None,
+                "unit": unit,
+                "success": False,
+                "error": "Weather API key not configured"
+            }
+
+        # Make API request
+        url = f"http://api.weatherapi.com/v1/current.json"
+        params = {
+            "key": WEATHER_API_KEY,
+            "q": location.strip(),
+            "aqi": "no"
+        }
+
+        response = requests.get(url, params=params, timeout=10)
+
+        if response.status_code == 401:
+            return {
+                "location": location,
+                "temperature": None,
+                "condition": None,
+                "humidity": None,
+                "wind_speed": None,
+                "unit": unit,
+                "success": False,
+                "error": "Invalid Weather API key"
+            }
+
+        if response.status_code == 400:
+            return {
+                "location": location,
+                "temperature": None,
+                "condition": None,
+                "humidity": None,
+                "wind_speed": None,
+                "unit": unit,
+                "success": False,
+                "error": f"Location '{location}' not found"
+            }
+
+        if response.status_code != 200:
+            return {
+                "location": location,
+                "temperature": None,
+                "condition": None,
+                "humidity": None,
+                "wind_speed": None,
+                "unit": unit,
+                "success": False,
+                "error": f"Weather API error: HTTP {response.status_code}"
+            }
+
+        data = response.json()
+
+        # Extract weather data
+        current = data["current"]
+        location_data = data["location"]
+
+        # Convert temperature to requested unit
+        temp_c = current["temp_c"]
+        temp_f = current["temp_f"]
+        temperature = temp_c if unit == "celsius" else temp_f
+
+        return {
+            "location": f"{location_data['name']}, {location_data['country']}",
+            "temperature": temperature,
+            "condition": current["condition"]["text"],
+            "humidity": current["humidity"],
+            "wind_speed": current["wind_kph"] if unit == "celsius" else current["wind_mph"],
+            "unit": unit,
+            "success": True,
+            "error": ""
+        }
+
+    except requests.exceptions.Timeout:
+        return {
+            "location": location,
+            "temperature": None,
+            "condition": None,
+            "humidity": None,
+            "wind_speed": None,
+            "unit": unit,
+            "success": False,
+            "error": "Weather API request timed out"
+        }
+    except requests.exceptions.RequestException as e:
+        return {
+            "location": location,
+            "temperature": None,
+            "condition": None,
+            "humidity": None,
+            "wind_speed": None,
+            "unit": unit,
+            "success": False,
+            "error": f"Network error: {str(e)}"
+        }
+    except KeyError as e:
+        return {
+            "location": location,
+            "temperature": None,
+            "condition": None,
+            "humidity": None,
+            "wind_speed": None,
+            "unit": unit,
+            "success": False,
+            "error": f"Error parsing weather data: {str(e)}"
+        }
+    except Exception as e:
+        return {
+            "location": location,
+            "temperature": None,
+            "condition": None,
+            "humidity": None,
+            "wind_speed": None,
+            "unit": unit,
+            "success": False,
+            "error": f"Unexpected error: {str(e)}"
+        }
+
+
+def convert_temperature(value: float, from_unit: str, to_unit: str) -> Dict[str, Any]:
+    """
+    Convert temperature between celsius and fahrenheit.
+
+    Args:
+        value: Temperature value
+        from_unit: "celsius" or "fahrenheit"
+        to_unit: "celsius" or "fahrenheit"
+
+    Returns:
+        dict with converted value
+    """
+    try:
+        # Validate inputs
+        if not isinstance(value, (int, float)):
+            return {
+                "original_value": value,
+                "converted_value": None,
+                "from_unit": from_unit,
+                "to_unit": to_unit,
+                "success": False,
+                "error": "Value must be a number"
+            }
+
+        if from_unit not in ["celsius", "fahrenheit"]:
+            return {
+                "original_value": value,
+                "converted_value": None,
+                "from_unit": from_unit,
+                "to_unit": to_unit,
+                "success": False,
+                "error": "From unit must be 'celsius' or 'fahrenheit'"
+            }
+
+        if to_unit not in ["celsius", "fahrenheit"]:
+            return {
+                "original_value": value,
+                "converted_value": None,
+                "from_unit": from_unit,
+                "to_unit": to_unit,
+                "success": False,
+                "error": "To unit must be 'celsius' or 'fahrenheit'"
+            }
+
+        # If units are the same, no conversion needed
+        if from_unit == to_unit:
+            return {
+                "original_value": float(value),
+                "converted_value": float(value),
+                "from_unit": from_unit,
+                "to_unit": to_unit,
+                "success": True,
+                "error": ""
+            }
+
+        # Perform conversion
+        if from_unit == "celsius" and to_unit == "fahrenheit":
+            converted = (value * 9/5) + 32
+        elif from_unit == "fahrenheit" and to_unit == "celsius":
+            converted = (value - 32) * 5/9
+        else:
+            return {
+                "original_value": value,
+                "converted_value": None,
+                "from_unit": from_unit,
+                "to_unit": to_unit,
+                "success": False,
+                "error": "Unsupported conversion"
+            }
+
+        return {
+            "original_value": float(value),
+            "converted_value": round(float(converted), 2),
+            "from_unit": from_unit,
+            "to_unit": to_unit,
+            "success": True,
+            "error": ""
+        }
+
+    except Exception as e:
+        return {
+            "original_value": value,
+            "converted_value": None,
+            "from_unit": from_unit,
+            "to_unit": to_unit,
+            "success": False,
+            "error": f"Conversion error: {str(e)}"
+        }
+
+
 # Tool schemas following OpenAI's function calling format
 TOOLS_SCHEMA = [
     {
@@ -282,6 +539,58 @@ TOOLS_SCHEMA = [
                 "additionalProperties": False
             }
         }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "description": "Get current weather data for a location including temperature, condition, humidity, and wind speed",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "location": {
+                        "type": "string",
+                        "description": "City name or coordinates (e.g., 'Paris', 'New York', '51.5074,-0.1278')"
+                    },
+                    "unit": {
+                        "type": "string",
+                        "enum": ["celsius", "fahrenheit"],
+                        "description": "Temperature unit to use (default: celsius)",
+                        "default": "celsius"
+                    }
+                },
+                "required": ["location"],
+                "additionalProperties": False
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "convert_temperature",
+            "description": "Convert temperature between celsius and fahrenheit",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "value": {
+                        "type": "number",
+                        "description": "Temperature value to convert"
+                    },
+                    "from_unit": {
+                        "type": "string",
+                        "enum": ["celsius", "fahrenheit"],
+                        "description": "Current temperature unit"
+                    },
+                    "to_unit": {
+                        "type": "string",
+                        "enum": ["celsius", "fahrenheit"],
+                        "description": "Target temperature unit"
+                    }
+                },
+                "required": ["value", "from_unit", "to_unit"],
+                "additionalProperties": False
+            }
+        }
     }
 ]
 
@@ -304,6 +613,10 @@ def execute_tool(tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         return calculate(**arguments)
     elif tool_name == "get_current_time":
         return get_current_time(**arguments)
+    elif tool_name == "get_weather":
+        return get_weather(**arguments)
+    elif tool_name == "convert_temperature":
+        return convert_temperature(**arguments)
     else:
         return {
             "result": None,
@@ -442,6 +755,10 @@ def main():
         print("Please copy .env.example to .env and set your API key.")
         return
 
+    if not os.getenv("WEATHER_API_KEY"):
+        print("WARNING: WEATHER_API_KEY not found. Weather functionality will not work.")
+        print("Sign up for free API key at https://www.weatherapi.com/")
+
     print("🤖 LLM Function Calling System Demo")
     print("=" * 60)
 
@@ -451,6 +768,15 @@ def main():
         "What time is it in Tokyo?",  # Timezone query
         "Calculate (100 - 25) * 4 / 2 and then tell me the time in New York",  # Multiple tools
         "What's the current time in London and also calculate 2 to the power of 10?",  # Multiple tools
+    ]
+
+    # Weather assistant test queries
+    weather_queries = [
+        "What's the weather in Tokyo?",
+        "Compare the weather in Paris and London",
+        "What's the temperature in New York in Fahrenheit?",
+        "Get weather for Berlin and convert the temperature to Fahrenheit",
+        "Is it warmer in Miami or Seattle? By how much in Fahrenheit?",
     ]
 
     # Edge cases for testing
@@ -465,6 +791,12 @@ def main():
 
     for i, query in enumerate(test_queries, 1):
         print(f"\n--- Test Case {i} ---")
+        run_tool_calling(query)
+
+    print("\n🌤️ Running Weather Assistant Test Cases:\n")
+
+    for i, query in enumerate(weather_queries, 1):
+        print(f"\n--- Weather Test Case {i} ---")
         run_tool_calling(query)
 
     print("\n🔧 Running Edge Case Tests:\n")
